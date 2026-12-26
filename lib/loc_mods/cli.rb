@@ -70,10 +70,15 @@ module LocMods
 
     def process_file(file, all_records)
       xml_content = File.read(file)
-      collection = LocMods::Collection.from_xml(xml_content)
+      # strict: a malformed document is reported, not compared as a
+      # recovered tree - the same parse the Lutaml::Model CLI compare
+      # command does.
+      collection = LocMods::Collection.from_xml(xml_content, strict: true)
       collection.mods.each do |record|
         all_records << { record: record, file: file }
       end
+    rescue StandardError => e
+      raise StandardError, "Error parsing file #{file}: #{e.message}"
     end
 
     def print_differences(record1, record2, show_unchanged, highlight_diff,
@@ -87,6 +92,9 @@ use_colors)
         indent: "  ",
       )
       similarity_percentage = (1 - diff_score) * 100
+      # The diff tree colors a changed node whatever use_colors says, so the
+      # option is enforced here: a `--color off` answer carries no ANSI.
+      diff_tree = diff_tree.gsub(/\e\[[0-9;]*m/, "") unless use_colors
 
       puts "  Differences:"
       puts diff_tree
